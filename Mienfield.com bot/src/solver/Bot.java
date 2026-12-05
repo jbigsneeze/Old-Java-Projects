@@ -114,7 +114,7 @@ public final class Bot
         
         findTilesToClick();
         
-        debugInfo();
+//        debugInfo();
         
         if(tilesToClick.isEmpty())
         {

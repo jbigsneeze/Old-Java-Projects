@@ -162,10 +162,14 @@ public final class InputUtil
     
         // TODO only get offsets once per Start button press, not every time readTiles() is called
         Point origin = InputUtil.getAlignmentOffsets(hiddenWBordersImg, clearedWBordersImg);
-        System.out.println("Screen offset: " + origin);
         
         BufferedImage screenSnip = InputUtil.screenshot(origin.x, origin.y, SCAN_WIDTH, SCAN_HEIGHT);
-    
+
+        /*
+         * TODO optimization: check the tiles by color. Should be
+         * able to determine tile in only one or two getRGB() calls per tile.
+         * Also, the 2D array of images may not be needed - just sample pixels in the original snip
+         */
         for(int y = 0; y < tileImgArray[0].length; y++)
         {
             for(int x = 0; x < tileImgArray.length; x++)
@@ -174,10 +178,8 @@ public final class InputUtil
                 int subImageLeft = TILE_BORDER_WIDTH + x*TILE_WIDTH;
                 int subImageTop = TILE_BORDER_WIDTH + y*TILE_WIDTH;
                 tileImgArray[x][y] = screenSnip.getSubimage(
-                        subImageLeft, subImageTop, TILE_CENTER_WIDTH, TILE_CENTER_WIDTH);
+                    subImageLeft, subImageTop, TILE_CENTER_WIDTH, TILE_CENTER_WIDTH);
     
-                // TODO optimization: check the tiles by color. Should be
-                // able to determine tile in only one or two getRGB() calls per tile
                 for(int i = 0; i < TILE_TYPES; i++)
                 {
                     if(InputUtil.isTileEqual(numberImgs[i], tileImgArray[x][y]))
@@ -186,15 +188,7 @@ public final class InputUtil
                         break;
                     }
                     
-                    //account for colored mouse cursor in screenshot
-                    //TODO get this color automatically to allow for any cursor
-    //                boolean cursor = tileImgArray[x][y].getRGB(1, 1) == -16755565;
-    //                boolean errorCursor = tileImgArray[x][y].getRGB(1, 1) == -55808;
-    //                if(errorCursor || cursor)
-    //                {
-    //                    tileArray[x][y] = Tile.TILE_CLEARED;
-    //                    break;
-    //                }
+                    // TODO account for colored selection box in screenshot
                 }
             }
         }
@@ -205,7 +199,6 @@ public final class InputUtil
     /**
      * Finds the x and y offsets (in pixels) needed to align the current view of the minefield
      * with an ideal grid of mines
-     * TODO use corners to find offsets
      */
     private static Point getAlignmentOffsets(BufferedImage clearedImg, BufferedImage hiddenImg)
         throws ScreenNotMaximizedException, IOException
@@ -285,6 +278,8 @@ public final class InputUtil
         {
             for(int x = 0; x < TILE_CENTER_WIDTH; x++)
             {
+                // TODO measure the timing of readTiles()
+                // These getRGB() calls are 5 nested loops deep!
                 if(img1.getRGB(x, y) != img2.getRGB(x, y))
                     return false;
             }
