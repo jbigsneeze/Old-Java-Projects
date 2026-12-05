@@ -2,8 +2,6 @@ package solver;
 
 import static solver.InputUtil.SCAN_HEIGHT;
 import static solver.InputUtil.SCAN_WIDTH;
-import static solver.InputUtil.TILE_BORDER_WIDTH;
-import static solver.InputUtil.TILE_CENTER_WIDTH;
 import static solver.InputUtil.TILE_WIDTH;
 
 import java.awt.AWTException;
@@ -11,13 +9,8 @@ import java.awt.MouseInfo;
 import java.awt.Point;
 import java.awt.Robot;
 import java.awt.event.InputEvent;
-import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayDeque;
-
-import javax.imageio.ImageIO;
 
 public final class Bot
 {
@@ -57,16 +50,11 @@ public final class Bot
     }
 
     /**
-     * Excludes flagged tiles
-     */
-    public static final int TILE_TYPES = 10;
-    /**
      * In milliseconds
      */
     private static final int CLICK_DELAY_INCREMENT_SIZE = 10;
     
-    private ArrayDeque<PointBtn> todo = new ArrayDeque<>();
-    private BufferedImage[][] tileImgArray;
+    private ArrayDeque<TileData> tilesToClick = new ArrayDeque<>();
     private Tile[][] tileArray;
     private Point origin;
     private Robot robot;
@@ -83,8 +71,6 @@ public final class Bot
             e.printStackTrace();
         }
         
-        tileImgArray = new BufferedImage[SCAN_WIDTH / TILE_WIDTH]
-                                        [SCAN_HEIGHT / TILE_WIDTH];
         tileArray = new Tile[SCAN_WIDTH / TILE_WIDTH]
                             [SCAN_HEIGHT / TILE_WIDTH];
         
@@ -124,85 +110,27 @@ public final class Bot
         ui.setButtonEnabled(false);
         ui.setMessage("");
         
-        readTiles();
-//        debugInfo();
+        origin = InputUtil.readTiles(tileArray);
         
-        findRipeTiles();
+        findTilesToClick();
         
-        if(todo.isEmpty())
+        debugInfo();
+        
+        if(tilesToClick.isEmpty())
         {
             cleanUpForRestart(ui);
             return;
         }
-        
-//        debugInfo();
 
         zing(clickDelay, ui);
     }
 
-    // TODO move this method to InputUtil maybe
-    private void readTiles() throws
-        ScreenNotMaximizedException, IOException, FileNotFoundException, UnexpectedImageSizeException
-    {
-        File hiddenWBordersImgFile = new File("resources/hidden_with_borders.png");
-        File clearedWBordersImgFile = new File("resources/cleared_with_borders.png");
-        BufferedImage hiddenWBordersImg = ImageIO.read(hiddenWBordersImgFile);
-        BufferedImage clearedWBordersImg = ImageIO.read(clearedWBordersImgFile);
-
-        // Indices of image array match the pictured numbers. 
-        File[] numberImgFiles = new File[TILE_TYPES];
-        for(int i = 0; i < TILE_TYPES; i++)
-        {
-            numberImgFiles[i] = new File(String.format("resources/%d.png", i));
-        }
-        
-        BufferedImage[] numberImgs = new BufferedImage[TILE_TYPES];
-        for(int i = 0; i < TILE_TYPES; i++)
-        {
-            numberImgs[i] = ImageIO.read(numberImgFiles[i]);
-        }
-
-        origin = InputUtil.getAlignmentOffsets(hiddenWBordersImg, clearedWBordersImg);
-        
-        BufferedImage screenSnip = InputUtil.screenshot(origin.x, origin.y, SCAN_WIDTH, SCAN_HEIGHT);
-
-        for(int y = 0; y < tileImgArray[0].length; y++)
-        {
-            for(int x = 0; x < tileImgArray.length; x++)
-            {
-                // We're only comparing the center of each tile, excluding the border on all sides
-                int subImageLeft = TILE_BORDER_WIDTH + x*TILE_WIDTH;
-                int subImageTop = TILE_BORDER_WIDTH + y*TILE_WIDTH;
-                tileImgArray[x][y] = screenSnip.getSubimage(
-                        subImageLeft, subImageTop, TILE_CENTER_WIDTH, TILE_CENTER_WIDTH);
-
-                // TODO optimization: check the tiles by color. Should be
-                // able to determine tile in only one or two getRGB() calls per tile
-                for(int i = 0; i < TILE_TYPES; i++)
-                {
-                    if(InputUtil.isTileEqual(numberImgs[i], tileImgArray[x][y]))
-                    {
-                        tileArray[x][y] = Tile.atIndex(i);
-                        break;
-                    }
-                    
-                    //account for colored mouse cursor in screenshot
-                    //TODO get this color automatically to allow for any cursor
-//                    boolean cursor = tileImgArray[x][y].getRGB(1, 1) == -16755565;
-//                    boolean errorCursor = tileImgArray[x][y].getRGB(1, 1) == -55808;
-//                    if(errorCursor || cursor)
-//                    {
-//                        tileArray[x][y] = Tile.TILE_CLEARED;
-//                        break;
-//                    }
-                }
-            }
-        }
-    }
-    
     // TODO bound pair detection, probability density comparison
+    // TODO measure the time taken by this method. Does it need to be optimized? There are four levels of nested loops
     // TODO don't flag-click multiple numbers by the same mine
-    private void findRipeTiles()
+        // For each cluster of tiles to click, cull all but the one neighboring the most hidden tiles.
+        // Define cluster (for now) as tiles which are orthogonal
+    private void findTilesToClick()
     {
         for(int y = 1; y < tileArray[0].length - 1; y++)
         {
@@ -211,72 +139,83 @@ public final class Bot
                 if(tileArray[x][y].getValue() >= 1 &&
                    tileArray[x][y].getValue() <= 8)
                 {
-                    int adjacentHidden = 0;
-                    int adjacentFlags = 0;
-                    for(int xi = x - 1; xi <= x + 1; xi++)
+                    int adjacentHiddenTiles = 0;
+                    int adjacentFlagTiles = 0;
+                    
+                    // TODO will these array indices always be positive? Test at 0
+                    for(int yi = y - 1; yi <= y + 1; yi++)
                     {
-                        for(int yi = y - 1; yi <= y + 1; yi++)
+                        for(int xi = x - 1; xi <= x + 1; xi++)
                         {
                             if(tileArray[xi][yi] == Tile.TILE_HIDDEN)
                             {
-                                adjacentHidden++;
+                                adjacentHiddenTiles++;
                             }
                             else if(tileArray[xi][yi] == Tile.TILE_FLAG)
                             {
-                                adjacentFlags++;
+                                adjacentFlagTiles++;
                             }
                         }
                     }
                     
-                    boolean equalFlagsWithHidden = adjacentHidden > 0 &&
-                        adjacentFlags == tileArray[x][y].getValue();
-                    boolean equalSumFlagsHidden = adjacentHidden > 0 &&
-                        adjacentFlags + adjacentHidden == tileArray[x][y].getValue();
+                    boolean equalFlagsWithHidden = adjacentHiddenTiles > 0 &&
+                        adjacentFlagTiles == tileArray[x][y].getValue();
+                    boolean equalSumFlagsHidden = adjacentHiddenTiles > 0 &&
+                        adjacentFlagTiles + adjacentHiddenTiles == tileArray[x][y].getValue();
                     
                     if(equalFlagsWithHidden)
                     {
-                        todo.push(new PointBtn(x, y, InputEvent.BUTTON1_DOWN_MASK)); //safe
+                        tilesToClick.add(new TileData(x, y, adjacentHiddenTiles,
+                            InputEvent.BUTTON1_DOWN_MASK)); //safe
                     }
                     else if(equalSumFlagsHidden)
                     {
-                        todo.push(new PointBtn(x, y, InputEvent.BUTTON3_DOWN_MASK)); //mines
+                        tilesToClick.add(new TileData(x, y, adjacentHiddenTiles,
+                            InputEvent.BUTTON3_DOWN_MASK)); //mines
                     }
+                    
+                    
                 }
             }
         }
+        
+//        debugInfo();
     }
     
     private void zing(int delay, UI ui)
-        throws NullPointerException, ScreenNotMaximizedException, IOException, UnexpectedImageSizeException
+        throws NullPointerException, ScreenNotMaximizedException,
+        IOException, UnexpectedImageSizeException
     {
-        PointBtn screenTarget = new PointBtn();
-        while(!todo.isEmpty())
+        Point screenTarget = new Point();
+        
+        while(!tilesToClick.isEmpty())
         {
-            PointBtn target = todo.removeLast();
-            if(testMouseMoved(screenTarget))
+            TileData target = tilesToClick.pop();
+            if(didMouseMove(screenTarget))
             {
                 cleanUpForRestart(ui);
                 return;
             }
             
-            screenTarget = new PointBtn(origin.x + target.x*TILE_WIDTH + TILE_WIDTH/2,
-                                         origin.y + target.y*TILE_WIDTH + TILE_WIDTH/2,
-                                         target.button);
-            click(screenTarget);
+            screenTarget.x = origin.x + target.x*TILE_WIDTH + TILE_WIDTH/2;
+            screenTarget.y = origin.y + target.y*TILE_WIDTH + TILE_WIDTH/2;
+            
+            click(screenTarget, target.mouseButton);
             sleep(delay);
         }
+        
         cleanUpForRestart(ui);
         start(ui);
     }
     
-    private void click(PointBtn pt)
+    private void click(Point p, int mouseButton)
     {
-        robot.mouseMove(pt.x, pt.y);
-        robot.mousePress(pt.button);
-        robot.mouseRelease(pt.button);
+        robot.mouseMove(p.x, p.y);
+        robot.mousePress(mouseButton);
+        robot.mouseRelease(mouseButton);
     }
 
-    private boolean testMouseMoved(Point previous)
+    private boolean didMouseMove(Point previous)
     {
         if(previous.equals(new Point()))
             return false;
@@ -293,19 +232,19 @@ public final class Bot
 
     void cleanUpForRestart(UI ui)
     {
-        while(!todo.isEmpty())
-            todo.pop();
+        tilesToClick.clear();
+        
         for(int x = 0; x < tileArray.length; x++)
+        {
             for(int y = 0; y < tileArray[0].length; y++)
             {
                 tileArray[x][y] = Tile.TILE_FLAG;
-                tileImgArray[x][y] = null;
             }
+        }
         origin = null;
         ui.setButtonEnabled(true);
     }
     
-    @SuppressWarnings("unused")
     private void debugInfo()
     {
         for(int y = 0; y < tileArray[0].length; y++)
@@ -313,17 +252,24 @@ public final class Bot
             for(int x = 0; x < tileArray.length; x++)
             {
                 String s = "";
-                if(todo.contains(new Point(x,y)))
-                    s += "R";
+                if(tilesToClick.contains(new TileData(x,y,0,InputEvent.BUTTON1_DOWN_MASK)))
+                {
+                    s += "S"; // safe
+                }
+                else if(tilesToClick.contains(new TileData(x,y,0,InputEvent.BUTTON3_DOWN_MASK)))
+                {
+                    s += "M"; // mine
+                }
                 s += debugInfoHelper(tileArray[x][y].getValue());
                 System.out.printf("%3s", s);
             }
             System.out.println();
         }
         
-//        System.out.printf("%d ripe tiles", todo.size());
-//        for(Point p: todo)
-//            System.out.printf("(%d,%d)", p.x, p.y);
+        System.out.printf("%d ripe tiles:\n", tilesToClick.size());
+        for(TileData pb: tilesToClick)
+            System.out.printf("(%d,%d) - %s\n", pb.x, pb.y,
+                (pb.mouseButton == InputEvent.BUTTON1_DOWN_MASK ? "safe" : "mine"));
 
         System.out.println();
         System.out.println();
