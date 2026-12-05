@@ -1,0 +1,3 @@
+fillArc(left, top, width, height, startAngle, totalAngle)
+fillOval(left, top, width, height)
+drawRect(left, top, width, height)

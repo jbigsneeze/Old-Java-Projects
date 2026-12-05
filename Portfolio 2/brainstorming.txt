@@ -1,0 +1,23 @@
+functionality:
+	employee list
+		add
+		modify
+		remove
+	timetables
+		empoyeee login id/pw
+		shifts
+		vacation
+		sick days
+	calendar
+		meetings
+		reminders
+
+using things we learned:
+	PHP
+	Ajax
+	html
+	laravel?
+	CSS
+	
+using new things:
+	SQL tables

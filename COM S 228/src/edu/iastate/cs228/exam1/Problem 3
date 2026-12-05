@@ -1,0 +1,20 @@
+a)
+	i) O(n)
+
+???	ii) O(n)
+
+	iii) O(n^2)
+	
+b)
+	i) O(log n)
+	
+	ii) O(n^3)
+	
+	iii) O(n^3 log n)
+	
+	iv) O(n^3 log n)
+
+c)
+	i) n-1
+	
+	ii) O(n)

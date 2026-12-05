@@ -1,0 +1,7 @@
+Step 1.
+Goto php.ini file (config file for PHP) and enable:
+extension=php_sockets.dll
+
+(It's commented (;) by default)
+
+Step 2.

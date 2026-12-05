@@ -1,0 +1,29 @@
+//Here is an example of splay.
+splay(Node n)
+{
+	if(current == null)
+		return;
+	Node h = n;
+	int height = 0;
+	while(h != root && h != null)
+	{
+		height++;
+		h = h.parent;
+	}
+	while(height > 0)
+	{
+		if(height >= 2)
+		{
+			if(isLeftChild(n) == isLeftChild(n.parent))
+				zigZig(n);
+			else
+				zigZag(n);
+			height -= 2;
+		}
+		else
+		{
+			zig(n);
+			height--;
+		}
+	}
+}

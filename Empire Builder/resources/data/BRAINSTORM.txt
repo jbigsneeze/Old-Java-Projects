@@ -1,0 +1,42 @@
+SETUP
+   set number of players
+   set money goal
+   set debt allowed / max amount
+	shuffle
+	choose color
+	deal 3 mission cards (re-shuffle any dealt event cards)
+	deal $40
+	give Freight train
+	choose play order
+	
+TURN
+	if(shuffle)
+   {
+      replace mission cards (re-shuffle any drawn event cards)
+      end
+   }
+   if(upgrade)
+   {
+      upgrade train
+      end
+   }
+   
+   if(after 2nd turn)
+      move train
+         pick up commodity
+         sell commodity
+         dump commodity
+         pay track rent
+   
+   build track
+      initally start from major city
+      each turn start from a connected node, or a node of a connected major city
+      max $20 per turn
+	
+	
+UI NODE/EDGE BEHAVIOR
+	click button
+	show edge suggestions from button (updated as mouse moves)
+	right click to end track building
+
+

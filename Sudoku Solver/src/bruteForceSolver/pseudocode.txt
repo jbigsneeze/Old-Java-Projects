@@ -1,0 +1,21 @@
+while(true)
+{
+   find first blank cell
+   update guesses in all cells
+   if(this cell has >=1 valid guesses)
+   {
+      write lowest guess after lastGuessed
+      save guess as lastGuessed
+      push guess onto stack
+   }
+   else
+   {
+      do
+         pop guess from stack
+         blank that cell
+         reset that cell's lastGuessed
+         update guesses in all cells
+      while(that guess == cell.validGuesses.last)
+      that cell's lastguessed = that guess
+   }
+}
